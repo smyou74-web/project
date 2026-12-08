@@ -1,3 +1,4 @@
+{% load member %}
 <style>.banner { background: #fde68a; color: #7c2d12; font-weight: 800; padding: 4px 10px; border-radius: 6px; } #tier-form label { font-weight: 700; } #tier-form select { font-size: 15px; } #tier-form button { background: #fff; color: #8a4b16; }</style>
 <form class="inline" method="post" action="{% url 'catalog:set_tier' %}" id="tier-form">{% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -8,4 +9,4 @@
   </select>
   <button type="submit" id="tier-apply">적용</button>
 </form>
-{% if member_tier == "gold" %}<span class="banner" id="member-banner">골드 회원 10% 할인</span>{% endif %}
+{% if member_tier == "gold" %}<span class="banner" id="member-banner">골드 회원 {{ member_tier|discount_rate }}% 할인</span>{% endif %}

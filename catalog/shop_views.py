@@ -1,12 +1,10 @@
 """쇼핑 화면: 상품 상세, 회원 등급 선택, 장바구니, 주문."""
 
-from decimal import ROUND_HALF_UP, Decimal
-
-from django.conf import settings
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .models import Order, OrderLine, Product
+from .templatetags.member import member_price
 
 TIERS = ("basic", "gold")
 
@@ -14,12 +12,9 @@ TIERS = ("basic", "gold")
 def product_detail(request, slug):
     product = get_object_or_404(Product, slug=slug, is_active=True)
     tier = request.session.get("member_tier", "basic")
-    rate = settings.MEMBER_DISCOUNT_RATES[tier]
-    discounted = product.price * (100 - rate) // 100
-    member_price = discounted - discounted % 10  # 10원 미만 버림
     context = {
         "product": product,
-        "member_price": member_price,
+        "member_price": member_price(product.price, tier),
         "show_member_price": tier != "basic",
         "ingredients": product.ingredients.order_by("name"),
         "open_stocks": product.stocks.filter(store__is_open=True).select_related("store").order_by("store__name"),
@@ -65,11 +60,7 @@ def cart_view(request):
         product = products.get(slug)
         if product is None:
             continue
-        if tier == "gold":
-            # 골드 회원 10% 할인
-            unit_price = int(Decimal(product.price * 0.9).quantize(Decimal("1E1"), rounding=ROUND_HALF_UP))
-        else:
-            unit_price = product.price
+        unit_price = member_price(product.price, tier)
         lines.append({"product": product, "quantity": quantity, "unit_price": unit_price, "line_total": unit_price * quantity})
     context = {"lines": lines, "total": sum(line["line_total"] for line in lines)}
     return render(request, "catalog/cart.html", context)
@@ -88,10 +79,7 @@ def order_create(request):
         product = products.get(slug)
         if product is None:
             continue
-        if tier == "gold":
-            unit_price = int(product.price * 0.9) // 10 * 10  # 골드 10% 할인, 10원 미만 버림
-        else:
-            unit_price = product.price
+        unit_price = member_price(product.price, tier)
         line_total = unit_price * quantity
         OrderLine.objects.create(order=order, product=product, quantity=quantity, unit_price=unit_price, line_total=line_total)
         total += line_total
